@@ -3,17 +3,9 @@
 import { useMemo, useState } from "react";
 import type { Match, Prediction } from "@/lib/types";
 import MatchTicket from "./match-ticket";
+import BracketView from "./bracket-view";
 
 type Filter = "todos" | "grupos" | "bracket";
-
-const PHASE_LABEL: Record<string, string> = {
-  quarterfinal: "Cuartos de final",
-  semifinal: "Semifinales",
-  third_place: "Tercer puesto",
-  final: "Final",
-};
-
-const PHASE_ORDER = ["quarterfinal", "semifinal", "third_place", "final"];
 
 export default function PartidosView({
   matches,
@@ -43,16 +35,7 @@ export default function PartidosView({
     return Array.from(byGroupAndDay.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [matches]);
 
-  const knockoutByPhase = useMemo(() => {
-    const map = new Map<string, Match[]>();
-    matches
-      .filter((m) => m.phase !== "group")
-      .forEach((m) => {
-        if (!map.has(m.phase)) map.set(m.phase, []);
-        map.get(m.phase)!.push(m);
-      });
-    return PHASE_ORDER.filter((p) => map.has(p)).map((p) => [p, map.get(p)!] as const);
-  }, [matches]);
+  const knockoutMatches = useMemo(() => matches.filter((m) => m.phase !== "group"), [matches]);
 
   return (
     <section>
@@ -151,26 +134,21 @@ export default function PartidosView({
           </div>
         ))}
 
-      {(filter === "todos" || filter === "bracket") &&
-        knockoutByPhase.map(([phase, phaseMatches]) => (
-          <div key={phase} className="mt-8">
-            <div className="mb-3 flex items-center gap-2">
-              <svg viewBox="0 0 16 16" className="h-3 w-3 flex-none text-sky-500" aria-hidden="true">
-                <path d="M3 1v14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-                <path d="M3 2 12 4.6 3 7.2Z" fill="currentColor" />
-              </svg>
-              <h2 className="font-display text-[1.05rem] uppercase tracking-wide text-ink-700">
-                {PHASE_LABEL[phase]}
-              </h2>
-              <span className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
-            </div>
-            <div className="grid grid-cols-1 gap-3.5 min-[560px]:grid-cols-2 min-[1360px]:grid-cols-4">
-              {phaseMatches.map((match) => (
-                <MatchTicket key={match.id} match={match} prediction={predictionByMatch.get(match.id) ?? null} />
-              ))}
-            </div>
+      {(filter === "todos" || filter === "bracket") && knockoutMatches.length > 0 && (
+        <div className="mt-8">
+          <div className="mb-1 flex items-center gap-2">
+            <svg viewBox="0 0 16 16" className="h-3 w-3 flex-none text-sky-500" aria-hidden="true">
+              <path d="M3 1v14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+              <path d="M3 2 12 4.6 3 7.2Z" fill="currentColor" />
+            </svg>
+            <h2 className="font-display text-[1.05rem] uppercase tracking-wide text-ink-700">
+              Eliminación directa
+            </h2>
+            <span className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
           </div>
-        ))}
+          <BracketView matches={knockoutMatches} predictionByMatch={predictionByMatch} />
+        </div>
+      )}
     </section>
   );
 }

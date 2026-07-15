@@ -69,6 +69,10 @@ create table matches (
   home_placeholder text,           -- shown instead of a team name until home_team_id is set
   away_placeholder text,
 
+  -- API-Football fixture id. Null until the real draw happens and fixtures exist to map to —
+  -- the sync job skips any match where this is null.
+  external_fixture_id text unique,
+
   kickoff_at timestamptz not null,
   status match_status not null default 'scheduled',
 

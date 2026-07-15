@@ -7,7 +7,8 @@ partido, sumá puntos y competí en el ranking general o en tu propio grupo.
 
 - **Next.js 14** (App Router) + TypeScript + Tailwind CSS
 - **Supabase** — Postgres, Auth y Row Level Security
-- **Vercel** — hosting, con auto-deploy en cada push a `main`
+- **Vercel** — hosting, con auto-deploy en cada push a `main`, más un Cron Job para sincronizar
+  resultados
 - Login simulado hoy (cualquier nombre entra) sobre **Supabase anonymous auth** real, así el
   cambio a Tienda Inglesa real el día de mañana es solo swapear la llamada de login, sin tocar
   el resto de la app.
@@ -27,19 +28,22 @@ compila — revisá el log del primer deploy con atención.
    - `supabase/seed_matches.sql` — carga los 16 equipos placeholder y los 32 partidos.
 3. Andá a **Authentication → Providers** y activá **Anonymous Sign-Ins** (es lo que usa el
    login simulado).
-4. Copiá **Project URL** y **anon public key** desde **Project Settings → API**.
+4. Copiá **Project URL**, **anon public key** y **service_role key** desde
+   **Project Settings → API** (la service_role key es solo para el paso 4 de más abajo — nunca
+   va con el prefijo `NEXT_PUBLIC_` ni se expone al navegador).
 
 ### 2. Variables de entorno
 
-Copiá `.env.example` a `.env.local` y completá:
+Copiá `.env.example` a `.env.local` y completá al menos:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 ```
 
-(`API_FOOTBALL_KEY` y `SYNC_SCORES_SECRET` son para el sincronizador de resultados en vivo —
-ver más abajo, no hacen falta para levantar la app localmente.)
+El resto (`SUPABASE_SERVICE_ROLE_KEY`, `API_FOOTBALL_KEY`, `CRON_SECRET`,
+`SYNC_SCORES_SECRET`) es para el sincronizador de resultados en vivo — no hace falta para
+levantar la app y probar el login/partidos/ranking/grupos localmente.
 
 ### 3. Instalar y correr
 
@@ -52,35 +56,36 @@ Abrí [http://localhost:3000](http://localhost:3000).
 
 ### 4. Desplegar en Vercel con auto-deploy desde GitHub
 
-1. Subí este repo a GitHub (`git remote add origin ...` y `git push -u origin main`).
-2. En [vercel.com](https://vercel.com), **Add New → Project**, importá el repo.
-3. Cargá las mismas variables de entorno (`NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY`) en **Project Settings → Environment Variables**.
-4. Deploy. A partir de ahí, cada push a `main` dispara un build y deploy automático — es
-   el comportamiento por defecto de Vercel con un repo de GitHub conectado, no hay que
-   configurar nada más.
+1. Este repo ya está en GitHub. En [vercel.com](https://vercel.com), **Add New → Project**,
+   importá `IvanCasavieja/penca`.
+2. Cargá las variables de entorno en **Project Settings → Environment Variables**:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+   `API_FOOTBALL_KEY`, `CRON_SECRET` (poné cualquier string largo y random — Vercel lo usa
+   automáticamente como token del Cron Job, no hay que configurar nada más de tu lado).
+3. Deploy. A partir de ahí, cada push a `main` dispara un build y deploy automático.
+4. El Cron Job ya está declarado en `vercel.json` (pega `/api/sync-scores` cada 5 minutos) —
+   Vercel lo activa solo al detectar ese archivo, no hace falta crearlo a mano en el dashboard.
 
-## Resultados en vivo (pendiente de conectar)
+## Resultados en vivo
 
-Para completar los partidos automáticamente hace falta un job que consulte una API de
-resultados y actualice la tabla `matches` (eso dispara el trigger que reparte los puntos
-solo). Recomendación: **API-Football** (api-sports.io) — gratis en desarrollo (100
-requests/día), plan Pro ~US$19/mes (7.500 requests/día) para el torneo real.
+`src/app/api/sync-scores/route.ts` consulta **API-Football** (api-sports.io — gratis en
+desarrollo, ~US$19/mes el plan Pro para el torneo real) por cada partido que tenga un
+`external_fixture_id` cargado, y actualiza `matches` con el resultado — el trigger de Postgres
+se encarga de repartir los puntos de ahí en más. Mientras no exista el fixture real de la Copa
+América (el sorteo todavía no pasó), esa columna queda en `null` en todos los partidos y el job
+no tiene nada que sincronizar; es infraestructura lista para el día que haya cruces reales.
 
-El lugar más simple para correr ese job es un **Vercel Cron Job** pegándole a una API route
-propia (`/api/sync-scores`) cada 1-2 minutos durante los días de partido — no hace falta un
-servicio aparte en Render para esto. Si en algún momento se necesita un worker más "siempre
-encendido" (por ejemplo, para escuchar webhooks en vez de hacer polling), ahí sí tiene sentido
-sumar Render. Esta pieza todavía no está implementada — es el próximo paso natural del
-desarrollo.
+Por defecto pega cada 5 minutos vía **Vercel Cron** (`vercel.json`). Si en el torneo real se
+necesita algo más frecuente (cada 1 minuto durante los partidos, por ejemplo) y el plan de
+Vercel no lo permite, la ruta también acepta ser llamada desde afuera —un Render Cron Job, un
+GitHub Actions con `schedule`, o cron-job.org— mandando
+`Authorization: Bearer <SYNC_SCORES_SECRET>`.
 
 ## Qué falta
 
-- [ ] Job de sincronización de resultados (API-Football → `matches`)
+- [ ] Cargar los equipos y cruces reales una vez que CONMEBOL confirme el fixture (y sus
+      `external_fixture_id` de API-Football, para que el sync empiece a actualizar solo)
 - [ ] Reemplazar el login simulado por el login real de Tienda Inglesa cuando haya acceso a
       su API/OAuth
-- [ ] Cargar los equipos y cruces reales una vez que CONMEBOL confirme el fixture
-- [ ] Bracket visual de eliminación directa con las líneas conectoras (en el prototipo de
-      diseño ya está resuelto; falta portarlo a este código)
-- [ ] Animación de confeti + fondo de estadio del login (también resuelto en el prototipo,
-      pendiente de portar)
+- [ ] Probar el primer build en una máquina con Node (o directamente en Vercel) y resolver lo
+      que aparezca — todavía nada de esto se ejecutó

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import ConfettiCanvas from "@/components/confetti-canvas";
 
 const AVATAR_COLORS = ["#1f7fc4", "#1a6aa3", "#dfa23a", "#b5523a", "#3f8a53", "#17527d"];
 
@@ -52,7 +53,8 @@ export default function LoginScreen() {
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-between overflow-hidden bg-gradient-to-b from-sky-50 via-sky-200 to-sky-500 px-5 py-10 text-center text-ink-900">
-      <div className="flex flex-1 flex-col items-center justify-center gap-0 py-8">
+      <ConfettiCanvas />
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-0 py-8">
         <div className="mb-3 flex gap-2 text-sol-600" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <svg key={i} viewBox="0 0 20 20" className="h-3.5 w-3.5">
